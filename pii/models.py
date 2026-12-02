@@ -23,6 +23,19 @@ class PiiEntityType(str, Enum):
     CREDIT_CARD = "CREDIT_CARD"
 
 
+# Structure-validated types; LLM verify is skipped when source is regex/presidio.
+DETERMINISTIC_ENTITY_TYPES = frozenset(
+    {
+        PiiEntityType.EMAIL.value,
+        PiiEntityType.PHONE.value,
+        PiiEntityType.IBAN.value,
+        PiiEntityType.CNP.value,
+        PiiEntityType.CREDIT_CARD.value,
+    }
+)
+_DETERMINISTIC_SOURCES = frozenset({PiiSource.REGEX, PiiSource.PRESIDIO})
+
+
 class PiiSpan(BaseModel):
     entity_type: str
     start: int
@@ -33,6 +46,12 @@ class PiiSpan(BaseModel):
 
     def value_hash(self) -> str:
         return sha256(self.value.encode("utf-8")).hexdigest()[:16]
+
+    def is_deterministic(self) -> bool:
+        return (
+            self.entity_type in DETERMINISTIC_ENTITY_TYPES
+            and self.source in _DETERMINISTIC_SOURCES
+        )
 
     def safe_dict(self) -> dict:
         return {

@@ -8,7 +8,7 @@ from typing import Any
 
 from langgraph.types import interrupt
 
-from agents.llm import llm_detect_soft, llm_rewrite, llm_verify
+from agents.llm import VerifyVerdict, llm_detect_soft, llm_rewrite, llm_verify
 from agents.state import PipelineState
 from config.settings import get_settings
 from crypto.vault import encrypt_alias_map
@@ -157,19 +157,6 @@ def verify_node(state: PipelineState) -> PipelineState:
     text = state["raw_text"]
     usage: dict[str, int] = {}
 
-    candidates = [
-        {
-            "index": i,
-            "entity_type": s.entity_type,
-            "value": s.value,
-            "start": s.start,
-            "end": s.end,
-            "confidence": s.confidence,
-            "source": s.source.value,
-        }
-        for i, s in enumerate(spans)
-    ]
-
     verified: list[PiiSpan] = []
     rejected: list[PiiSpan] = []
     escalate = False
@@ -183,17 +170,39 @@ def verify_node(state: PipelineState) -> PipelineState:
         _audit(state["run_id"], "verify", state["node_timings"]["verify"], {"count": 0})
         return state
 
-    try:
-        verdicts, usage = llm_verify(text, candidates)
-        by_index = {v.index: v for v in verdicts}
-    except Exception as exc:  # noqa: BLE001
-        by_index = {}
-        errors = list(state.get("errors") or [])
-        errors.append(f"verify_llm:{exc}")
-        state["errors"] = errors
-        logger.warning("verify_llm_failed", error=str(exc))
+    llm_candidates: list[dict[str, Any]] = []
+    deterministic_kept = 0
+    for i, span in enumerate(spans):
+        if span.is_deterministic():
+            deterministic_kept += 1
+            continue
+        llm_candidates.append(
+            {
+                "index": i,
+                "entity_type": span.entity_type,
+                "value": span.value,
+                "start": span.start,
+                "end": span.end,
+                "confidence": span.confidence,
+                "source": span.source.value,
+            }
+        )
+
+    by_index: dict[int, VerifyVerdict] = {}
+    if llm_candidates:
+        try:
+            verdicts, usage = llm_verify(text, llm_candidates)
+            by_index = {v.index: v for v in verdicts}
+        except Exception as exc:  # noqa: BLE001
+            errors = list(state.get("errors") or [])
+            errors.append(f"verify_llm:{exc}")
+            state["errors"] = errors
+            logger.warning("verify_llm_failed", error=str(exc))
 
     for i, span in enumerate(spans):
+        if span.is_deterministic():
+            verified.append(span)
+            continue
         verdict = by_index.get(i)
         conf = float(verdict.confidence) if verdict else span.confidence
         keep = True if verdict is None else bool(verdict.keep)
@@ -220,6 +229,8 @@ def verify_node(state: PipelineState) -> PipelineState:
         "verified": len(verified),
         "rejected": len(rejected),
         "escalate": escalate,
+        "deterministic_kept": deterministic_kept,
+        "llm_candidates": len(llm_candidates),
     }
     if usage:
         payload.update(usage)

@@ -89,6 +89,21 @@ def _build_groq(cfg: Settings) -> BaseChatModel:
     )
 
 
+_CHAT_MODEL_CACHE: dict[tuple[Any, ...], BaseChatModel] = {}
+
+
+def _chat_model_cache_key(cfg: Settings, provider: str) -> tuple[Any, ...]:
+    return (
+        provider,
+        cfg.llm_model,
+        cfg.ollama_base_url,
+        cfg.groq_api_key,
+        cfg.llm_temperature,
+        cfg.llm_timeout_seconds,
+        cfg.llm_max_retries,
+    )
+
+
 def build_chat_model(settings: Settings | None = None) -> BaseChatModel:
     cfg = settings or get_settings()
     provider = cfg.llm_provider.lower().strip()
@@ -96,9 +111,18 @@ def build_chat_model(settings: Settings | None = None) -> BaseChatModel:
         raise ValueError(
             f"Unsupported LLM_PROVIDER={provider!r}; supported: {sorted(_SUPPORTED_PROVIDERS)}"
         )
-    if provider == "groq":
-        return _build_groq(cfg)
-    return _build_ollama(cfg)
+    key = _chat_model_cache_key(cfg, provider)
+    cached = _CHAT_MODEL_CACHE.get(key)
+    if cached is not None:
+        return cached
+    model = _build_groq(cfg) if provider == "groq" else _build_ollama(cfg)
+    _CHAT_MODEL_CACHE[key] = model
+    return model
+
+
+def clear_chat_model_cache() -> None:
+    """Drop cached LLM clients (e.g. after settings reload)."""
+    _CHAT_MODEL_CACHE.clear()
 
 
 
