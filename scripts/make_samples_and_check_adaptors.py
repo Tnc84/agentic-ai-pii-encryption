@@ -18,15 +18,7 @@ doc.add_paragraph(text)
 doc.save(root / "11_sample.docx")
 print("wrote docx")
 
-# Minimal text PDF via reportlab alternative: write plain using pypdf is hard;
-# create a simple .txt sibling and a docx is enough; also write pdf with basic content
-try:
-    from pypdf.generic import create_string_object
-except Exception:
-    create_string_object = None
-
-# Fallback: store as text file named for pdf pipeline test using a tiny valid PDF
-# Using a handcrafted one-page PDF with the text embedded.
+# Handcrafted one-page PDF with the text embedded.
 pdf_path = root / "11_sample.pdf"
 content = f"""%PDF-1.1
 1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj

@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -148,8 +149,6 @@ def deanonymize(body: DeanonymizeRequest) -> dict[str, Any]:
 
 
 def main() -> None:
-    import uvicorn
-
     uvicorn.run("api.app:app", host="127.0.0.1", port=8000, reload=False)
 
 

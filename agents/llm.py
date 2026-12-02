@@ -8,6 +8,7 @@ from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
+from langchain_groq import ChatGroq
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel, Field, ValidationError
 
@@ -76,12 +77,6 @@ def _build_ollama(cfg: Settings) -> BaseChatModel:
 def _build_groq(cfg: Settings) -> BaseChatModel:
     if not cfg.groq_api_key.strip():
         raise RuntimeError("GROQ_API_KEY is empty. Set it in .env to use LLM_PROVIDER=groq.")
-    try:
-        from langchain_groq import ChatGroq
-    except ImportError as exc:  # pragma: no cover
-        raise RuntimeError(
-            "langchain-groq is not installed. Run: pip install langchain-groq"
-        ) from exc
     model = cfg.llm_model.strip()
     if not model or model.lower() == "mistral":
         model = _GROQ_DEFAULT_MODEL

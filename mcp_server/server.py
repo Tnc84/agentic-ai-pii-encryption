@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
+from config.settings import get_settings
 from db.migrate import ensure_migrated
 from db.repositories import AuditLogsRepo, RunsRepo
 from db.session import get_session_factory
@@ -79,10 +81,6 @@ def get_audit_logs(run_id: str, limit: int = 100) -> list[dict[str, Any]]:
 @mcp.tool()
 def get_safe_report(run_id: str) -> dict[str, Any]:
     """Load artifacts/<run_id>/report.json if present (safe report, no plaintext PII)."""
-    from pathlib import Path
-
-    from config.settings import get_settings
-
     path = Path(get_settings().artifacts_dir) / run_id / "report.json"
     if not path.exists():
         return {"error": "report_not_found", "run_id": run_id}

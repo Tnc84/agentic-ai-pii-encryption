@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from presidio_analyzer import AnalyzerEngine
+from presidio_analyzer.nlp_engine import NlpEngineProvider
+
 from pii.models import PiiSource, PiiSpan
 
 _PRESIDIO_TYPE_MAP = {
@@ -16,16 +19,7 @@ _PRESIDIO_TYPE_MAP = {
 
 
 @lru_cache(maxsize=1)
-def _analyzer():
-    try:
-        from presidio_analyzer import AnalyzerEngine
-        from presidio_analyzer.nlp_engine import NlpEngineProvider
-    except ImportError as exc:
-        raise RuntimeError(
-            "presidio-analyzer is not installed. pip install -e . "
-            "and download: python -m spacy download en_core_web_sm"
-        ) from exc
-
+def _analyzer() -> AnalyzerEngine:
     provider = NlpEngineProvider(
         nlp_configuration={
             "nlp_engine_name": "spacy",

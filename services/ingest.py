@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from docx import Document
@@ -36,8 +37,6 @@ def _read_docx(path: Path) -> str:
 def ingest_text(source: str | Path, max_chars: int) -> tuple[str, str]:
     """Return (source_path_label, text). source may be a path or '-' for stdin."""
     if str(source) == "-":
-        import sys
-
         text = sys.stdin.read()
         label = "stdin"
     else:
